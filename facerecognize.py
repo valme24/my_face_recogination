@@ -81,3 +81,4 @@ cv2.destroyAllWindows()
 if ser:
     ser.close()
     print("Serial port closed.")
+
