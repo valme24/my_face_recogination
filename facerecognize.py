@@ -1,6 +1,8 @@
 import cv2
 import numpy as np
 import pickle
+import serial
+import serial.tools.list_ports
 
 # Load Haar cascade for face detection
 face_classifier = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
@@ -16,6 +18,21 @@ with open("labels.pickle", "rb") as f:
 
 # Start video capture
 cap = cv2.VideoCapture(0)
+
+# Setup serial communication (only once)
+ports = list(serial.tools.list_ports.comports())
+if not ports:
+    print("No serial ports found.")
+    ser = None
+else:
+    port = ports[0].device
+    print(f"Connecting to {port}")
+    try:
+        ser = serial.Serial(port, 9600)
+        print("Serial port connected.")
+    except serial.SerialException as e:
+        print(f"Failed to open serial port: {e}")
+        ser = None
 
 print("[INFO] Starting face recognition. Press 'Enter' to exit...")
 
@@ -35,16 +52,21 @@ while True:
         try:
             label_id, confidence = face_recognizer.predict(roi_gray)
 
-            if confidence < 70:
-                name = label_map.get(label_id, "vansh")
+            if confidence < 50: # Confidence threshold
+                name = label_map.get(label_id, "ansh")
                 label_text = f"{name} ({round(confidence, 2)})"
+                
+                # Send signal only if serial is connected
+                if ser:
+                    ser.write(b'a')
+                    print("Data sent to the serial port.")
             else:
-                label_text = "unkown"
+                label_text = "unknown"
 
             cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
             cv2.putText(frame, label_text, (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 0), 2)
-        except:
-            # In case of prediction errors
+        except Exception as e:
+            print(f"Prediction error: {e}")
             cv2.putText(frame, "Error", (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
 
     cv2.imshow("Face Recognition", frame)
@@ -56,3 +78,6 @@ while True:
 # Clean up
 cap.release()
 cv2.destroyAllWindows()
+if ser:
+    ser.close()
+    print("Serial port closed.")
